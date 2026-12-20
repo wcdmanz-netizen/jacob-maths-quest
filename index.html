@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en-NZ">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kapai's Maths Quest</title>
+<style>
+:root{--ink:#17324f;--sky:#dff3ff;--grass:#8ed081;--sun:#ffd166;--berry:#ef476f;--card:#fffdf7;--blue:#118ab2}
+*{box-sizing:border-box}body{margin:0;font-family:ui-rounded,system-ui,-apple-system,Segoe UI,sans-serif;background:linear-gradient(#bde7ff 0 55%,#b9e7a8 55%);color:var(--ink);min-height:100vh}
+main{max-width:900px;margin:auto;padding:18px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}.badge{background:white;border:3px solid var(--ink);border-radius:999px;padding:8px 14px;font-weight:900;box-shadow:0 4px 0 var(--ink)}
+h1{font-size:clamp(2rem,7vw,4rem);margin:10px 0 4px;line-height:1}.sub{font-size:1.15rem;font-weight:700;margin:0 0 18px}
+.card{background:var(--card);border:4px solid var(--ink);border-radius:28px;padding:clamp(18px,4vw,34px);box-shadow:0 8px 0 rgba(23,50,79,.25);text-align:center}
+.kiwi{font-size:4.5rem;line-height:1}.mode{display:inline-block;background:var(--sun);border:3px solid var(--ink);border-radius:999px;padding:6px 14px;font-weight:900;text-transform:uppercase;letter-spacing:.04em}
+.question{font-size:clamp(1.7rem,6vw,3rem);font-weight:950;margin:18px 0 8px}.story{font-size:1.2rem;font-weight:700;min-height:1.5em}
+.stage{min-height:190px;display:flex;flex-wrap:wrap;justify-content:center;align-content:center;gap:18px;margin:18px 0}
+.plate{background:#eaf7ff;border:3px dashed var(--blue);border-radius:50%;width:150px;height:150px;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;padding:18px;gap:3px}
+.plate b{width:100%;font-size:.95rem}.item{font-size:1.65rem;line-height:1.15}.pile{font-size:1.8rem;letter-spacing:4px;max-width:620px}
+.grid{display:grid;gap:7px;justify-content:center}.cell{width:42px;height:42px;border-radius:10px;background:#e8eef4;border:3px solid #b8c7d4}.cell.on{background:var(--grass);border-color:var(--ink);transform:scale(1.03)}
+.array{display:grid;gap:8px;justify-content:center}.dot{width:30px;height:30px;border-radius:50%;background:var(--berry);border:3px solid var(--ink)}
+.answers{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:18px}button{font:inherit;cursor:pointer;border:3px solid var(--ink);border-radius:18px;padding:16px;font-weight:950;background:white;box-shadow:0 5px 0 var(--ink);transition:.15s}button:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}button:disabled{opacity:.55;cursor:default}
+.answer{font-size:2rem}.answer.good{background:#c9f2c2}.answer.bad{background:#ffd6df;animation:shake .35s}@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.tools{display:flex;flex-wrap:wrap;justify-content:center;gap:12px;margin-top:16px}.tool{background:var(--sky)}.primary{background:var(--sun);font-size:1.2rem}.feedback{font-size:1.25rem;font-weight:900;min-height:1.6em;margin-top:16px}
+.progress{display:flex;gap:6px;margin:18px 0}.step{height:16px;flex:1;background:white;border:2px solid var(--ink);border-radius:99px}.step.done{background:var(--sun)}.step.now{background:var(--berry)}
+.hidden{display:none}.confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden}.confetti i{position:absolute;top:-30px;font-size:28px;animation:fall 1.8s ease-in forwards}@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+footer{text-align:center;font-weight:700;padding:18px}@media(max-width:560px){.answers{grid-template-columns:1fr}.plate{width:118px;height:118px}.cell{width:34px;height:34px}}
+</style>
+</head>
+<body>
+<main>
+<div class="top"><div class="badge">🥝 Kapai's Maths Quest</div><div class="badge">⭐ <span id="stars">0</span></div></div>
+<h1>Help Kapai collect the stars!</h1>
+<p class="sub">Multiplication power-ups, sharing treasure, and building squares. No timers, just exploring.</p>
+<div class="progress" id="progress"></div>
+<section class="card" id="game">
+<div class="kiwi" id="kiwi">🥝</div>
+<div class="mode" id="mode">Ready?</div>
+<div class="question" id="question">Kia ora, Jacob!</div>
+<p class="story" id="story">Kapai needs a maths explorer. That sounds like you.</p>
+<div class="stage" id="stage"></div>
+<div class="answers" id="answers"></div>
+<div class="tools" id="tools"></div>
+<p class="feedback" id="feedback"></p>
+</section>
+<footer>Made with aroha for Jacob. Sharing fairly and building squares are superpowers.</footer>
+</main>
+<div class="confetti" id="confetti"></div>
+<script>
+const $=id=>document.getElementById(id);
+const rand=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+const shuffle=a=>a.sort(()=>Math.random()-.5);
+let round=0,stars=0,current=null,dealt=0,rowsBuilt=0,answered=false;
+const pattern=['multiply','divide','multiply','square','divide','multiply','square','divide','multiply','square','divide','multiply'];
+const praise=['Ka pai! You cracked it!','YES! Maths explorer energy!','Brilliant brain work!','Kapai is doing a happy wiggle!','That is exactly right!'];
+function progress(){ $('progress').innerHTML=pattern.map((_,i)=>`<div class="step ${i<round?'done':i===round?'now':''}"></div>`).join(''); $('stars').textContent=stars; }
+function choices(answer,spread=5){let s=new Set([answer]);while(s.size<3){let n=answer+rand(-spread,spread);if(n>0&&n!==answer)s.add(n)}return shuffle([...s])}
+function makeQuestion(){
+ const type=pattern[round]; answered=false; dealt=0; rowsBuilt=0;
+ if(type==='multiply'){let a=rand(2,6),b=rand(2,6);current={type,a,b,answer:a*b};}
+ if(type==='divide'){let groups=rand(2,5),each=rand(2,6);current={type,total:groups*each,groups,answer:each};}
+ if(type==='square'){let a=rand(2,6);current={type,a,answer:a*a};}
+ render();
+}
+function render(){
+ progress(); $('feedback').textContent=''; $('kiwi').textContent='🥝';
+ const c=current;
+ if(c.type==='multiply'){
+  $('mode').textContent='⚡ Multiplication power-up';
+  $('question').textContent=`What is ${c.a} × ${c.b}?`;
+  $('story').textContent=`Kapai found ${c.a} rows of berries, with ${c.b} berries in every row.`;
+  $('stage').innerHTML=`<div class="array" style="grid-template-columns:repeat(${c.b},30px)">${'<span class="dot"></span>'.repeat(c.a*c.b)}</div>`;
+  $('tools').innerHTML=`<button class="tool" onclick="hint()">💡 Count the rows</button>`;
+ }
+ if(c.type==='divide'){
+  $('mode').textContent='🍇 Sharing treasure';
+  $('question').textContent=`What is ${c.total} ÷ ${c.groups}?`;
+  $('story').textContent=`Share ${c.total} grapes fairly between ${c.groups} friends. How many grapes does each friend get?`;
+  drawDivision();
+  $('tools').innerHTML=`<button class="tool" onclick="deal()">👉 Deal one to each friend</button><button class="tool" onclick="hint()">💡 What does divide mean?</button>`;
+ }
+ if(c.type==='square'){
+  $('mode').textContent='🟩 Build a square';
+  $('question').textContent=`What is ${c.a} squared?`;
+  $('story').textContent=`That means build a square ${c.a} across and ${c.a} down. How many tiles fit inside?`;
+  drawSquare();
+  $('tools').innerHTML=`<button class="tool" onclick="addRow()">🧱 Add a row of ${c.a}</button><button class="tool" onclick="hint()">💡 What does squared mean?</button>`;
+ }
+ $('answers').innerHTML=choices(c.answer,c.type==='square'?8:5).map(n=>`<button class="answer" onclick="answer(${n},this)">${n}</button>`).join('');
+}
+function drawDivision(){
+ const c=current,left=c.total-dealt*c.groups;
+ let plates='';
+ for(let i=0;i<c.groups;i++)plates+=`<div class="plate"><b>Friend ${i+1}</b>${'<span class="item">🍇</span>'.repeat(dealt)}</div>`;
+ $('stage').innerHTML=`<div style="width:100%"><div class="pile">${'🍇'.repeat(left)}</div><b>${left} grapes still to share</b></div>${plates}`;
+}
+function deal(){if(dealt<current.answer){dealt++;drawDivision();$('feedback').textContent=dealt===current.answer?'All shared. Count one plate!':'One for you, one for you, one for you...';}}
+function drawSquare(){
+ const c=current;let cells='';
+ for(let r=0;r<c.a;r++)for(let col=0;col<c.a;col++)cells+=`<div class="cell ${r<rowsBuilt?'on':''}"></div>`;
+ $('stage').innerHTML=`<div class="grid" style="grid-template-columns:repeat(${c.a},42px)">${cells}</div>`;
+}
+function addRow(){if(rowsBuilt<current.a){rowsBuilt++;drawSquare();$('feedback').textContent=`${rowsBuilt} row${rowsBuilt===1?'':'s'} built. That is ${rowsBuilt*current.a} tiles so far.`;}}
+function hint(){
+ const c=current;
+ if(c.type==='multiply')$('feedback').textContent=`Count in ${c.b}s, ${c.a} times.`;
+ if(c.type==='divide')$('feedback').textContent='Divide means share fairly. Tap Deal and watch each plate grow the same.';
+ if(c.type==='square')$('feedback').textContent=`Squared uses the number twice: ${c.a} across and ${c.a} down. Add the rows.`;
+}
+function answer(n,btn){
+ if(answered)return;
+ if(n===current.answer){
+  answered=true;stars++;btn.classList.add('good');$('kiwi').textContent='🥳';
+  $('feedback').textContent=praise[rand(0,praise.length-1)];
+  document.querySelectorAll('.answer').forEach(b=>b.disabled=true);
+  $('tools').innerHTML=`<button class="primary" onclick="next()">${round===pattern.length-1?'🏆 Finish the quest':'Next adventure ➜'}</button>`;
+  confetti();progress();
+ }else{
+  btn.classList.add('bad');btn.disabled=true;$('kiwi').textContent='🤔';
+  $('feedback').textContent='Good try. Use the picture or the hint, then have another go.';
+ }
+}
+function next(){round++;if(round>=pattern.length)finish();else makeQuestion();}
+function finish(){
+ progress();$('mode').textContent='🏆 Quest complete';$('kiwi').textContent='🏆';
+ $('question').textContent=`You collected ${stars} stars, Jacob!`;
+ $('story').textContent='You multiplied, shared treasure fairly, and built squares. Kapai reckons that is proper maths explorer work.';
+ $('stage').innerHTML='<div style="font-size:4rem">⭐ 🥝 ⭐</div>';$('answers').innerHTML='';
+ $('tools').innerHTML='<button class="primary" onclick="restart()">Play again</button>';$('feedback').textContent='Ka pai!';
+ confetti();
+}
+function restart(){round=0;stars=0;makeQuestion();}
+function confetti(){
+ const box=$('confetti');box.innerHTML='';
+ for(let i=0;i<45;i++){let s=document.createElement('i');s.textContent=['⭐','🎉','🟩','🍇'][rand(0,3)];s.style.left=rand(0,100)+'vw';s.style.animationDelay=(Math.random()*.5)+'s';box.appendChild(s)}
+ setTimeout(()=>box.innerHTML='',2600);
+}
+$('tools').innerHTML='<button class="primary" onclick="makeQuestion()">Start the quest ➜</button>';
+progress();
+</script>
+</body>
+</html>
